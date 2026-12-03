@@ -51,10 +51,12 @@ export class AccessTab {
         if (DataSource.IsAdmin) { items.unshift({ text: "Admin", value: "Admin" }); }
 
         // Determine the dropdown options for how we are sharing the access (M365 Group or Site Group)
-        let shareItems: Components.IDropdownItem[] = [{ text: "Site Group", value: "Site Group" }];
+        let isTeams = DataSource.getSiteType().startsWith("Team");
+        let shareItems: Components.IDropdownItem[] = isTeams && this._appProps.access.restrictTeamsM365 ? [] : [{ text: "Site Group", value: "Site Group" }];
         if (siteGroupId) { shareItems.unshift({ text: "M365 Group", value: "M365 Group" }); }
 
         // Set the form
+        let ctrlMessage: Components.IFormControl = null;
         let form = Components.Form({
             el: Modal.BodyElement,
             controls: [
@@ -98,13 +100,38 @@ export class AccessTab {
                         if (item.value === "Site Group") {
                             // Set the description
                             form.getControl("permission").setDescription("Adds the user to the site group associated with the site.");
+
+                            // Hide the control
+                            ctrlMessage.hide();
                         }
                         else {
                             // Set the description
                             form.getControl("permission").setDescription("Adds the user to the m365 group associated with the site.");
+
+                            // Show the control
+                            ctrlMessage.show();
                         }
                     }
                 } as Components.IFormControlPropsDropdown,
+                {
+                    onControlRendered: (ctrl) => {
+                        // Set the reference to this control
+                        ctrlMessage = ctrl;
+
+                        // Render a note if this is a Teams site
+                        if (isTeams) {
+                            // Add an alert
+                            Components.Alert({
+                                el: ctrl.el,
+                                type: Components.AlertTypes.Info,
+                                content: "It may take up to 24 hours for changes to propagate to Teams."
+                            });
+                        } else {
+                            // Hide this control
+                            ctrl.hide();
+                        }
+                    }
+                },
                 {
                     name: "user",
                     type: Components.FormControlTypes.PeoplePicker,
@@ -253,7 +280,7 @@ export class AccessTab {
         if (!DataSource.IsAdmin && item.permission === "Admin") { return false; }
 
         // See if there are restricted accounts
-        let restrictedAccounts = ((item.permission === "Admin" ? this._appProps.restrictRemovalAdminAccounts : this._appProps.restrictRemovalOwnerAccounts) || "").split(",").map(account => account.trim().toLowerCase());
+        let restrictedAccounts = ((item.permission === "Admin" ? this._appProps.access.restrictRemovalAdminAccounts : this._appProps.access.restrictRemovalOwnerAccounts) || "").split(",").map(account => account.trim().toLowerCase());
         if (restrictedAccounts.indexOf(item.title.toLowerCase()) > -1) { return false; }
 
         // Return true
