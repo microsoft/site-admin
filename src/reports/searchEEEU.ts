@@ -544,34 +544,16 @@ export class SearchEEEU {
             },
             table: {
                 rows: items,
-                onRendering: dtProps => {
-                    dtProps.columnDefs = [
-                        {
-                            "targets": 6,
-                            "orderable": false,
-                            "searchable": false
-                        }
-                    ];
-
-                    // Hide the limited access column
-                    dtProps.columnDefs.push({
-                        "targets": 2,
-                        "visible": false
-                    });
-
-                    // Order by the 1st column
-                    dtProps.order = [[0, "asc"]];
-
-                    // Return the properties
-                    return dtProps;
-                },
                 columns: [
                     {
                         name: "Name",
                         title: "Information",
-                        onRenderCell: (el, col, item: ISearchItem) => {
-                            // Render the info
-                            el.innerHTML = `
+                        order: "asc",
+                        render: (data, type, item: ISearchItem) => {
+                            if (type !== "display") {
+                                return item.Name;
+                            }
+                            return `
                                 <b>Name: </b>${item.Name}
                                 ${item.ListId ? `<br/><b>List: </b>${sanitizeString(item.ListName)}` : ""}
                                 <br/>
@@ -585,7 +567,8 @@ export class SearchEEEU {
                     },
                     {
                         name: "IsLimitedAccess",
-                        title: "Is<br/>Limited Access?"
+                        title: "Is<br/>Limited Access?",
+                        visible: false
                     },
                     {
                         name: "Group",
@@ -594,42 +577,50 @@ export class SearchEEEU {
                     {
                         name: "GroupInfo",
                         title: "Group Detail",
-                        onRenderCell: (el) => {
+                        render: (data, type, item: ISearchItem) => {
+                            if (type !== "display") {
+                                return data;
+                            }
+
                             // Declare a span element
                             let span = document.createElement("span");
                             span.className = "notes";
 
                             // Return the plain text if less than 50 chars
-                            if (el.innerHTML.length < 50) {
-                                span.innerHTML = el.innerHTML;
+                            if (item.GroupInfo.length < 50) {
+                                span.innerHTML = item.GroupInfo;
                             } else {
                                 // Truncate to the last white space character in the text after 50 chars and add an ellipsis
-                                span.innerHTML = el.innerHTML.substring(0, 50).replace(/\s([^\s]*)$/, '') + '&#8230';
+                                span.innerHTML = item.GroupInfo.substring(0, 50).replace(/\s([^\s]*)$/, '') + '&#8230';
 
                                 // Add a tooltip containing the text
                                 Components.Tooltip({
-                                    content: "<small>" + el.innerHTML + "</small>",
+                                    content: "<small>" + item.GroupInfo + "</small>",
                                     target: span
                                 });
                             }
 
-                            // Clear the element
-                            el.innerHTML = "";
-
-                            // Append the span
-                            el.appendChild(span);
+                            // Return the element
+                            return span;
                         }
                     },
                     {
                         name: "",
                         title: "Permissions",
-                        onRenderCell: (el, col, item: ISearchItem) => {
+                        orderable: false,
+                        searchable: false,
+                        render: (data, type, item: ISearchItem) => {
+                            if (type !== "display") {
+                                return "";
+                            }
+
                             // Set the style
-                            el.style.cursor = "pointer";
+                            let span = document.createElement("span");
+                            span.style.cursor = "pointer";
 
                             // Render a badge
                             let badge = Components.Badge({
-                                el,
+                                el: span,
                                 className: "me-2",
                                 isPill: true,
                                 content: item.Role,
@@ -641,20 +632,28 @@ export class SearchEEEU {
                                 content: "<small>" + item.RoleInfo + "</small>",
                                 target: badge.el
                             });
+
+                            // Return the element
+                            return span;
                         }
                     },
                     {
-                        className: "text-end",
                         name: "",
                         title: "",
-                        onRenderCell: (el, col, row: ISearchItem) => {
+                        className: "text-end",
+                        orderable: false,
+                        searchable: false,
+                        render: (data, type, item: ISearchItem) => {
+                            if (type !== "display") { return ""; }
+
+                            // Delete button
                             let btnDelete: Components.IButton = null;
 
                             // Render the tooltips
-                            let tooltips = Components.TooltipGroup({ el });
+                            let tooltips = Components.TooltipGroup({ });
 
                             // Add the tooltip, based on the type
-                            switch (row.ObjectType) {
+                            switch (item.ObjectType) {
                                 case "File":
                                     // Add a button to the file
                                     tooltips.add({
@@ -665,7 +664,7 @@ export class SearchEEEU {
                                             type: Components.ButtonTypes.OutlinePrimary,
                                             onClick: () => {
                                                 // View the file
-                                                window.open(`${row.WebUrl}/${ContextInfo.layoutsUrl}/user.aspx`, "_blank");
+                                                window.open(`${item.WebUrl}/${ContextInfo.layoutsUrl}/user.aspx`, "_blank");
                                             }
                                         }
                                     });
@@ -681,7 +680,7 @@ export class SearchEEEU {
                                             type: Components.ButtonTypes.OutlinePrimary,
                                             onClick: () => {
                                                 // View the group
-                                                window.open(`${row.WebUrl}/${ContextInfo.layoutsUrl}/people.aspx?MembershipGroupId=${row.GroupId}`);
+                                                window.open(`${item.WebUrl}/${ContextInfo.layoutsUrl}/people.aspx?MembershipGroupId=${item.GroupId}`);
                                             }
                                         }
                                     });
@@ -696,7 +695,7 @@ export class SearchEEEU {
                                             type: Components.ButtonTypes.OutlinePrimary,
                                             onClick: () => {
                                                 // View the group
-                                                window.open(`${row.WebUrl}/${ContextInfo.layoutsUrl}/user.aspx?List=${row.ListId}&obj=${row.ListId},${row.FileUrl ? "1" : "2"},LISTITEM`, "_blank");
+                                                window.open(`${item.WebUrl}/${ContextInfo.layoutsUrl}/user.aspx?List=${item.ListId}&obj=${item.ListId},${item.FileUrl ? "1" : "2"},LISTITEM`, "_blank");
                                             }
                                         }
                                     });
@@ -711,19 +710,15 @@ export class SearchEEEU {
                                             type: Components.ButtonTypes.OutlinePrimary,
                                             onClick: () => {
                                                 // View the group
-                                                window.open(`${row.WebUrl}/${ContextInfo.layoutsUrl}/user.aspx?List=${row.ListId}&obj=${row.ListId},LIST`, "_blank");
+                                                window.open(`${item.WebUrl}/${ContextInfo.layoutsUrl}/user.aspx?List=${item.ListId}&obj=${item.ListId},LIST`, "_blank");
                                             }
                                         }
                                     });
                                     break;
                             }
 
-                            // See if this is a list item
-                            if (row.ListId) {
-                            }
-
                             // Ensure this is a group
-                            if (row.GroupId > 0) {
+                            if (item.GroupId > 0) {
                                 // Ensure we can remove
                                 if (!auditOnly) {
                                     // Add the remove button
@@ -742,7 +737,7 @@ export class SearchEEEU {
                                                     btnDelete.disable();
 
                                                     // Remove the user
-                                                    this.removeUserFromGroup(row.Name, row.Id, row.GroupId);
+                                                    this.removeUserFromGroup(item.Name, item.Id, item.GroupId);
                                                 }
                                             }
                                         }
@@ -750,7 +745,7 @@ export class SearchEEEU {
                                 }
                             } else if (!auditOnly) {
                                 // See if this is an item
-                                if (row.ItemId > 0) {
+                                if (item.ItemId > 0) {
                                     // Add the remove button
                                     tooltips.add({
                                         content: "Click to restore permissions to inherit from the parent",
@@ -764,7 +759,7 @@ export class SearchEEEU {
                                                 // Confirm the deletion of the group
                                                 if (confirm("Are you sure you want to revert the permissions to inherit from its parent?")) {
                                                     // Revert the permissions
-                                                    this.revertPermissions(row);
+                                                    this.revertPermissions(item);
                                                 }
                                             }
                                         }
@@ -786,13 +781,16 @@ export class SearchEEEU {
                                                     btnDelete.disable();
 
                                                     // Remove the user
-                                                    this.removeUser(row.Name, row.Id);
+                                                    this.removeUser(item.Name, item.Id);
                                                 }
                                             }
                                         }
                                     });
                                 }
                             }
+
+                            // Return the tooltips
+                            return tooltips.el;
                         }
                     }
                 ]

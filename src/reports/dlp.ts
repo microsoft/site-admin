@@ -305,24 +305,33 @@ export class DLP {
                     {
                         name: "Path",
                         title: "File",
-                        onRenderCell: (el, col, item: IDLPItem) => {
-                            // Set the order info
-                            el.setAttribute("data-order", item.FileName);
+                        render: (data, type, item: IDLPItem) => {
+                            if(type !== "display") { return item.FileName; }
+
+                            // Set the style to allow horizontal scrolling
+                            const div = document.createElement("div");
+                            div.style.overflowX = "auto";
+                            div.style.maxWidth = "500px";
 
                             // Show the file info
-                            el.innerHTML = `
+                            div.innerHTML = `
                                 <b>Name: </b>${item.FileName}
                                 <br/>
                                 <b>Created By: </b>${item.Author}
                                 <br/>
                                 <b>Path: </b>${item.Path}
                             `;
+                            return div;
                         }
                     },
                     {
                         name: "",
                         title: "Condition(s)",
-                        onRenderCell: (el, col, item: IDLPItem) => {
+                        orderable: false,
+                        searchable: false,
+                        render: (data, type, item: IDLPItem) => {
+                            if(type !== "display") { return data; }
+
                             // Render the conditions
                             let elList = document.createElement("ul");
                             item.Conditions.forEach(condition => {
@@ -332,20 +341,20 @@ export class DLP {
                                 elList.appendChild(elItem);
                             });
 
-                            // Append the list to the cell
-                            el.appendChild(elList);
+                            // Return the list
+                            return elList;
                         }
                     },
                     {
                         name: "",
                         title: "Overshared",
-                        onRenderCell: (el, col, item: IDLPItem) => {
+                        render: (data, type, item: IDLPItem) => {
+                            if(type !== "display") { return item.Overshared; }
+
                             let isOvershared = item.Overshared === "Yes" ? true : false;
 
-                            // Set the order info
-                            el.setAttribute("data-order", item.Overshared);
-
                             // Make the badge display in the middle
+                            const el = document.createElement("div");
                             el.style.verticalAlign = "middle";
 
                             // Render a badge
@@ -365,12 +374,18 @@ export class DLP {
                                     content: `The file has been flagged as overshared because it's shared with the following groups:<br/>${ViewPermissions.getOversharedGroups(item.Permissions).join("<br/>")}`
                                 });
                             }
+
+                            // Return the element
+                            return el;
                         }
                     },
                     {
                         name: "",
                         title: "Permissions",
-                        onRenderCell: (el, col, item: IDLPItem) => {
+                        orderable: false,
+                        searchable: false,
+                        render: (data, type, item: IDLPItem) => {
+                            if(type !== "display") { return ""; }
                             let adGroups = 0;
                             let m365Groups = 0;
                             let siteGroups = 0;
@@ -394,7 +409,7 @@ export class DLP {
                             });
 
                             // Output the permission information
-                            el.innerHTML = `
+                            return `
                                 <b>Unique Permissions: </b>${item.HasUniquePermissions ? "Yes" : "No"}
                                 <br/>
                                 <b># of Users: </b>${users}
@@ -412,7 +427,11 @@ export class DLP {
                         className: "text-end",
                         name: "",
                         title: "Actions",
-                        onRenderCell: (el, col, row: IDLPItem, rowIdx) => {
+                        orderable: false,
+                        searchable: false,
+                        render: (data, type, item: IDLPItem, meta) => {
+                            if(type !== "display") return "";
+
                             // Set the tooltips
                             let tooltips: Components.ITooltipProps[] = [
                                 {
@@ -423,7 +442,7 @@ export class DLP {
                                         type: Components.ButtonTypes.OutlinePrimary,
                                         onClick: () => {
                                             // View the document
-                                            window.open(Documents.isWopi(`${row.FileName}`) ? row.WebUrl + "/_layouts/15/WopiFrame.aspx?sourcedoc=" + row.Path + "&action=view" : row.Path, "_blank");
+                                            window.open(Documents.isWopi(`${item.FileName}`) ? item.WebUrl + "/_layouts/15/WopiFrame.aspx?sourcedoc=" + item.Path + "&action=view" : item.Path, "_blank");
                                         }
                                     }
                                 },
@@ -435,14 +454,14 @@ export class DLP {
                                         type: Components.ButtonTypes.OutlinePrimary,
                                         onClick: () => {
                                             // View the permissions for the document
-                                            ViewPermissions.show(row);
+                                            ViewPermissions.show(item);
                                         }
                                     }
                                 }
                             ];
 
                             // See if the file is overshared
-                            if (!auditOnly && row.Overshared === "Yes") {
+                            if (!auditOnly && item.Overshared === "Yes") {
                                 tooltips.push({
                                     content: "Click to remove the groups that are flagging this file as overshared.",
                                     btnProps: {
@@ -451,11 +470,11 @@ export class DLP {
                                         type: Components.ButtonTypes.OutlinePrimary,
                                         onClick: () => {
                                             // Remove the overshared groups from the permissions
-                                            ViewPermissions.removeOversharedGroups(row, () => {
+                                            ViewPermissions.removeOversharedGroups(item, () => {
                                                 // Refresh the item
-                                                this.refreshItem(row).then(updatedItem => {
+                                                this.refreshItem(item).then(updatedItem => {
                                                     // Update this row
-                                                    this._dashboard.updateRow(rowIdx, updatedItem);
+                                                    this._dashboard.updateRow(meta.row, updatedItem);
                                                 });
                                             });
                                         }
@@ -464,7 +483,7 @@ export class DLP {
                             }
 
                             // See if the file has broken inheritance
-                            if (!auditOnly && row.HasUniquePermissions) {
+                            if (!auditOnly && item.HasUniquePermissions) {
                                 // Add the option to revert the permissions
                                 tooltips.push({
                                     content: "Click to restore permissions to inherit.",
@@ -474,11 +493,11 @@ export class DLP {
                                         type: Components.ButtonTypes.OutlinePrimary,
                                         onClick: () => {
                                             // Revert the permissions
-                                            this.revertPermissions(row, () => {
+                                            this.revertPermissions(item, () => {
                                                 // Refresh the item
-                                                this.refreshItem(row).then(updatedItem => {
+                                                this.refreshItem(item).then(updatedItem => {
                                                     // Update this row
-                                                    this._dashboard.updateRow(rowIdx, updatedItem);
+                                                    this._dashboard.updateRow(meta.row, updatedItem);
                                                 });
                                             });
                                         }
@@ -487,12 +506,11 @@ export class DLP {
                             }
 
                             // Render the buttons
-                            Components.TooltipGroup({
-                                el,
+                            return Components.TooltipGroup({
                                 tooltips,
                                 isSmall: true,
                                 isVertical: true
-                            });
+                            }).el;
                         }
                     }
                 ]

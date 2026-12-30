@@ -132,15 +132,6 @@ export class RegexDialog {
                 ]
             },
             table: {
-                onRendering: (dtProps) => {
-                    dtProps.columnDefs = [
-                        {
-                            "targets": 2,
-                            "orderable": false,
-                            "searchable": false
-                        }
-                    ];
-                },
                 rows: this._patterns,
                 columns: [
                     {
@@ -150,22 +141,29 @@ export class RegexDialog {
                     {
                         name: "patterns",
                         title: "Patterns",
-                        onRenderCell: (el, col, item: IRegexPattern) => {
-                            // Set the style to allow horizontal scrolling
-                            el.style.overflowX = "auto";
-                            el.style.maxWidth = "500px";
+                        orderable: false,
+                        searchable: false,
+                        render: (data, type, item: IRegexPattern) => {
+                            if (type !== "display") { return data; }
 
-                            // Show the patterns
-                            el.innerHTML = item.patterns.join("<br/>");
+                            // Create the element to contain the patterns
+                            const div = document.createElement("div");
+                            div.style.overflowX = "auto";
+                            div.style.maxWidth = "500px";
+                            div.innerHTML = item.patterns.join("<br/>");
+                            return div;
                         }
                     },
                     {
                         name: "",
                         title: "",
-                        onRenderCell: (el, col, item: IRegexPattern, rowIdx) => {
+                        orderable: false,
+                        searchable: false,
+                        render: (data, type, item: IRegexPattern, meta) => {
+                            if (type !== "display") { return data; }
+
                             // Render a button
-                            Components.TooltipGroup({
-                                el,
+                            return Components.TooltipGroup({
                                 tooltips: [
                                     {
                                         content: "Click to modify the regex patterns.",
@@ -197,7 +195,8 @@ export class RegexDialog {
                                             type: Components.ButtonTypes.OutlineDanger,
                                             onClick: () => {
                                                 // Remove the row
-                                                this._dashboard.Datatable.datatable.row(rowIdx).remove().draw(false);
+                                                this._dashboard.Datatable.datatable.row(meta.row).remove().draw(false);
+
                                                 // Parse the patterns
                                                 for (let i = 0; i < this._patterns.length; i++) {
                                                     if (this._patterns[i].title == item.title) {
@@ -210,7 +209,7 @@ export class RegexDialog {
                                         }
                                     }
                                 ]
-                            });
+                            }).el;
                         }
                     }
                 ]
@@ -332,25 +331,41 @@ export class RegexDialog {
                     {
                         name: "patterns",
                         title: "Patterns",
-                        onRenderCell: (el, col, item) => {
+                        orderable: false,
+                        searchable: false,
+                        render: (data, type, item) => {
+                            if(type !== "display") { return data; }
+
                             // Set the style to allow horizontal scrolling
-                            el.style.overflowX = "auto";
-                            el.style.maxWidth = "500px";
+                            const div = document.createElement("div");
+                            div.style.overflowX = "auto";
+                            div.style.maxWidth = "500px";
 
                             // Show the patterns
-                            el.innerHTML = item.patterns.join("<br/>");
+                            div.innerHTML = item.patterns.join("<br/>");
+
+                            // Return the div element
+                            return div;
                         }
                     },
                     {
                         name: "",
                         title: "Errors",
-                        onRenderCell: (el, col, item) => {
+                        orderable: false,
+                        searchable: false,
+                        render: (data, type, item) => {
+                            if(type !== "display") { return data; }
+
                             // Set the style to allow horizontal scrolling
-                            el.style.overflowX = "auto";
-                            el.style.maxWidth = "500px";
+                            const div = document.createElement("div");
+                            div.style.overflowX = "auto";
+                            div.style.maxWidth = "500px";
 
                             // Show the errors
-                            el.innerHTML = item.errors.join("<br/>");
+                            div.innerHTML = item.errors.join("<br/>");
+
+                            // Return the element
+                            return div;
                         }
                     }
                 ]

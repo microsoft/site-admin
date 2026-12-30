@@ -965,18 +965,16 @@ export class BulkLabel {
                     {
                         name: "fileName",
                         title: "File Name",
-                        onRenderCell: (el, col, item: ISetSensitivityLabelResponse) => {
-                            // Clear the element
-                            el.innerHTML = "";
+                        render: (data, type, item: ISetSensitivityLabelResponse) => {
+                            if(type !== "display") { return data; }
 
                             // Render a link to the file
-                            Components.Button({
-                                el,
+                            return Components.Button({
                                 text: item.fileName,
                                 href: item.url,
                                 target: "_blank",
                                 type: Components.ButtonTypes.OutlineLink
-                            });
+                            }).el;
                         }
                     },
                     {
