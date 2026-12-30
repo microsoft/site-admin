@@ -109,67 +109,58 @@ export class DocRetention {
             },
             table: {
                 rows: items,
-                onRendering: dtProps => {
-                    dtProps.columnDefs = [
-                        {
-                            "targets": 4,
-                            "orderable": false,
-                            "searchable": false
-                        }
-                    ];
-
-                    // Order by the 1st column by default; ascending
-                    dtProps.order = [[0, "asc"]];
-
-                    // Return the properties
-                    return dtProps;
-                },
                 columns: [
                     {
                         name: "Path",
-                        title: "Document Url"
+                        title: "Document Url",
+                        order: "asc"
                     },
                     {
                         name: "Title",
                         title: "File Name",
-                        onRenderCell: (el, col, item: ISearchItem) => {
-                            el.innerHTML = item.Title + "." + item.FileExtension;
+                        render: (data, type, item: ISearchItem) => {
+                            if (type !== "display") { return data; }
+                            return item.Title + "." + item.FileExtension;
                         }
                     },
                     {
                         name: "Author",
                         title: "Author(s)",
-                        onRenderCell: (el, col, item: ISearchItem) => {
-                            // Clear the cell
-                            el.innerHTML = "";
+                        render: (data, type, item: ISearchItem) => {
+                            if (type !== "display") { return data; }
 
                             // Validate Author exists & split by ;
                             let authors = (item.Author && item.Author.split(";")) || [item.Author];
 
                             // Parse the Authors
+                            let html = "";
                             authors.forEach(author => {
                                 // Append the Author
-                                el.innerHTML += (author + "<br/>");
+                                html += (author + "<br/>");
                             });
+                            return html;
                         }
                     },
                     {
                         name: "LastModifiedTime",
                         title: "Modified",
-                        onRenderCell: (el, col, item: ISearchItem) => {
-                            el.innerHTML = item.LastModifiedTime ? moment(item.LastModifiedTime).format(Strings.TimeFormat) : "";
+                        render: (data, type, item: ISearchItem) => {
+                            if (type !== "display") { return data; }
+                            return item.LastModifiedTime ? moment(item.LastModifiedTime).format(Strings.TimeFormat) : "";
                         }
                     },
                     {
                         className: "text-end",
                         name: "",
                         title: "",
-                        onRenderCell: (el, col, row: ISearchItem) => {
-                            let btnDelete: Components.IButton = null;
+                        orderable: false,
+                        searchable: false,
+                        render: (data, type, item: ISearchItem) => {
+                            if (type !== "display") { return data; }
 
                             // Render the buttons
+                            let btnDelete: Components.IButton = null;
                             let tooltips = Components.TooltipGroup({
-                                el,
                                 tooltips: [
                                     {
                                         content: "View Document",
@@ -182,7 +173,7 @@ export class DocRetention {
                                             type: Components.ButtonTypes.OutlinePrimary,
                                             onClick: () => {
                                                 // View the document
-                                                window.open(Documents.isWopi(`${row.Title}.${row.FileExtension}`) ? row.SPWebUrl + "/_layouts/15/WopiFrame.aspx?sourcedoc=" + row.Path + "&action=view" : row.Path, "_blank");
+                                                window.open(Documents.isWopi(`${item.Title}.${item.FileExtension}`) ? item.SPWebUrl + "/_layouts/15/WopiFrame.aspx?sourcedoc=" + item.Path + "&action=view" : item.Path, "_blank");
                                             }
                                         }
                                     },
@@ -197,7 +188,7 @@ export class DocRetention {
                                             type: Components.ButtonTypes.OutlinePrimary,
                                             onClick: () => {
                                                 // Download the document
-                                                window.open(`${row.SPWebUrl}/_layouts/15/download.aspx?SourceUrl=${row.Path}`, "_blank");
+                                                window.open(`${item.SPWebUrl}/_layouts/15/download.aspx?SourceUrl=${item.Path}`, "_blank");
                                             }
                                         }
                                     }
@@ -223,12 +214,15 @@ export class DocRetention {
                                                 btnDelete.disable();
 
                                                 // Delete the document
-                                                this.deleteDocument(row);
+                                                this.deleteDocument(item);
                                             }
                                         }
                                     }
                                 })
                             }
+
+                            // Return the tooltips
+                            return tooltips.el;
                         }
                     }
                 ]
